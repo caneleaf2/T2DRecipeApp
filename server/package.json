@@ -1,0 +1,25 @@
+{
+  "name": "diabetes-recipe-server",
+  "version": "1.0.0",
+  "description": "Diabetes Recipe App Backend",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "node dist/server.js",
+    "build": "tsc",
+    "pretest": "tsc",
+    "test": "node --test dist/server.test.js dist/database.test.js",
+    "start": "npm run build && node dist/server.js"
+  },
+  "keywords": [
+    "recipe",
+    "diabetes",
+    "health"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}
