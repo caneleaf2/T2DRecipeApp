@@ -8,7 +8,7 @@
     "dev": "node dist/server.js",
     "build": "tsc",
     "pretest": "tsc",
-    "test": "node --test dist/server.test.js dist/database.test.js",
+    "test": "node --test dist/config.test.js dist/server.test.js dist/database.test.js dist/assistant/agent.test.js dist/assistant/service.test.js dist/assistant/tools.test.js dist/assistant/validation.test.js dist/assistant/api.test.js",
     "start": "npm run build && node dist/server.js"
   },
   "keywords": [
@@ -21,5 +21,9 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "dotenv": "^18.0.10"
   }
 }

@@ -1,4 +1,4 @@
-import { Recipe, ApiResponse } from './types';
+import { Recipe, ApiResponse, AssistantMessage, AssistantReply } from './types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -57,4 +57,29 @@ export async function searchRecipes(keyword?: string, tags?: string[]): Promise<
   if (!response.ok) throw new Error('Failed to search recipes');
   const data: ApiResponse<Recipe[]> = await response.json();
   return data.data || [];
+}
+
+export async function askAssistant(messages: AssistantMessage[]): Promise<AssistantReply> {
+  const response = await fetch(`${API_URL}/assistant/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+  });
+
+  let data: ApiResponse<AssistantReply> | null = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Fall through to a generic error when the server did not return JSON.
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.error || 'Failed to get a response from the AI service');
+  }
+
+  if (!data?.data) {
+    throw new Error('The AI service returned an invalid response');
+  }
+
+  return data.data;
 }

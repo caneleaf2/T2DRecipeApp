@@ -1,10 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Recipe } from './types';
-import { fetchRecipes, createRecipe, updateRecipe, deleteRecipe, searchRecipes } from './api';
+import {
+  fetchRecipes,
+  getRecipeById,
+  createRecipe,
+  updateRecipe,
+  deleteRecipe,
+  searchRecipes,
+} from './api';
 import RecipeList from './components/RecipeList';
 import RecipeForm from './components/RecipeForm';
 import RecipeDetail from './components/RecipeDetail';
 import SearchBar from './components/SearchBar';
+import AssistantDrawer from './components/AssistantDrawer';
 import './App.css';
 
 type View = 'list' | 'form' | 'detail' | 'edit';
@@ -17,6 +25,7 @@ export default function App() {
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   useEffect(() => {
     loadRecipes();
@@ -103,12 +112,38 @@ export default function App() {
     setCurrentView('list');
   };
 
+  const handleCloseAssistant = useCallback(() => {
+    setAssistantOpen(false);
+  }, []);
+
+  const handleOpenAssistantRecipe = useCallback(async (recipeId: string) => {
+    try {
+      const recipe = await getRecipeById(recipeId);
+      setSelectedRecipe(recipe);
+      setCurrentView('detail');
+      setAssistantOpen(false);
+    } catch (err) {
+      console.error('Error opening recipe from assistant:', err);
+      throw new Error('This recipe could not be opened. It may have been removed.');
+    }
+  }, []);
+
   return (
     <div className="app">
       <header className="app-header">
-        <div className="app-container">
-          <h1 className="app-title">🥗 Diabetes Recipe Collection</h1>
-          <p className="app-subtitle">Healthy, delicious recipes for diabetes-friendly living</p>
+        <div className="app-container app-header-content">
+          <div>
+            <h1 className="app-title">🥗 Diabetes Recipe Collection</h1>
+            <p className="app-subtitle">Healthy, delicious recipes for diabetes-friendly living</p>
+          </div>
+          <button
+            type="button"
+            className="btn assistant-open-btn"
+            onClick={() => setAssistantOpen(true)}
+            aria-haspopup="dialog"
+          >
+            Ask AI
+          </button>
         </div>
       </header>
 
@@ -170,6 +205,12 @@ export default function App() {
       <footer className="app-footer">
         <p>&copy; 2026 Diabetes Recipe Collection. Healthy eating made simple.</p>
       </footer>
+
+      <AssistantDrawer
+        isOpen={assistantOpen}
+        onClose={handleCloseAssistant}
+        onViewRecipe={handleOpenAssistantRecipe}
+      />
     </div>
   );
 }

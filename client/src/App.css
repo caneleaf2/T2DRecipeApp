@@ -82,6 +82,27 @@ body {
   opacity: 0.9;
 }
 
+.app-header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-lg);
+}
+
+.assistant-open-btn {
+  width: auto;
+  flex-shrink: 0;
+  background: white;
+  color: #047857;
+  box-shadow: var(--shadow-sm);
+}
+
+.assistant-open-btn:hover:not(:disabled) {
+  background: #ecfdf5;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
 .app-main {
   flex: 1;
   margin-bottom: var(--spacing-2xl);
@@ -243,6 +264,11 @@ body {
 
   .app-subtitle {
     font-size: var(--font-size-md);
+  }
+
+  .app-header-content {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .controls {

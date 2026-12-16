@@ -28,3 +28,26 @@ export interface ApiResponse<T> {
   error?: string;
   message?: string;
 }
+
+export interface AssistantMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export type AssistantRecipeSummary = Pick<
+  Recipe,
+  'id' | 'name' | 'description' | 'tags' | 'difficulty' | 'nutritionInfo'
+>;
+
+export interface AssistantActivity {
+  tools: Array<{ name: string; calls: number }>;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AssistantReply {
+  reply: string;
+  recipes: AssistantRecipeSummary[];
+  activity: AssistantActivity;
+  model: string;
+}

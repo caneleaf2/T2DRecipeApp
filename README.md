@@ -1,6 +1,6 @@
 # 🥗 T2D Recipe Collection
 
-A full-stack web application for managing and discovering diabetes-friendly recipes. It pairs a zero-dependency Node.js/TypeScript HTTP API with a React + TypeScript frontend built with Vite.
+A full-stack web application for managing and discovering diabetes-friendly recipes. It pairs a Node.js/TypeScript HTTP API with a React + TypeScript frontend built with Vite, and includes an optional AI recipe assistant supporting DeepSeek and Anthropic.
 
 ## Features
 
@@ -11,6 +11,7 @@ A full-stack web application for managing and discovering diabetes-friendly reci
 - **Nutritional tracking** — calories, carbs, protein, fat, fiber, and sugar per serving
 - **Difficulty levels** — easy, medium, hard
 - **Tag system** — categorize recipes with custom tags
+- **Ask AI** — optional read-only recipe assistant supporting DeepSeek and Anthropic that searches and reads the catalog through tools and explains its model, tool, and token usage
 - **Persistent local storage** — recipes saved to a JSON file on disk
 - **Responsive UI** — clean, mobile-friendly design
 
@@ -73,6 +74,82 @@ npm run dev      # starts Vite on port 3000
 | Health check | http://localhost:3001/health |
 
 > The backend (`http://localhost:3001`) does not serve the UI: opening `http://localhost:3001/` returns `{"success":false,"error":"Route not found"}`. Always open the app at **http://localhost:3000**.
+
+## AI Recipe Assistant
+
+The **Ask AI** button in the header opens a chat drawer that can search the saved recipe catalog, read full recipes, compare dishes, and suggest meal ideas. It is optional: the recipe app works normally without an AI provider configured.
+
+DeepSeek is the default provider and is accessed through its Anthropic-compatible Messages endpoint. Anthropic is also supported. Both providers use the same server-side agent loop, tool schemas, and safety instructions.
+
+### Chat behavior
+
+<p align="center">
+  <img src="docs/image/chat.png" alt="Ask AI chat drawer showing recipe questions, grounded answers, verified recipe cards, and expandable activity details" width="360" />
+</p>
+
+- Click **Ask AI** in the header to open the chat drawer. Before the first message, suggested prompts are available.
+- Ask about saved recipes, ingredients, nutrition, or meal ideas. The assistant searches and reads only the saved catalog through read-only tools, so it cannot create, edit, or delete recipes.
+- Relevant answers include verified recipe cards with per-serving calories, carbs, and tags. Selecting a card opens that recipe in the existing detail view.
+- Expand **How the AI answered** under a reply to inspect the tools used, the configured model, and total input/output token usage.
+- Press **Enter** to send and **Shift+Enter** for a new line. If a request fails, the message is kept and can be retried. **Clear** resets the conversation.
+- Conversation state stays in the browser for the current page session only. The server is stateless and receives at most the latest 10 messages per request.
+
+### Setup
+
+1. Copy `.env.example` to `.env.local` in the project root.
+2. Configure one provider using the examples in [Switching providers](#switching-providers) below.
+3. Restart the server. It loads `.env.local` from the project root at startup without overriding variables already set in the environment.
+
+If the selected provider is missing credentials or has an invalid configuration, the API server still runs and the drawer explains what needs to be configured.
+
+### Switching providers
+
+`AI_PROVIDER` is the switch. Replace the provider block in `.env.local`, then restart the server. Environment variables already set in your shell take precedence over `.env.local`.
+
+**DeepSeek (default):**
+
+```env
+AI_PROVIDER=deepseek
+DEEPSEEK_API_KEY=your-deepseek-key
+# Optional — defaults shown:
+# DEEPSEEK_MODEL=deepseek-flash
+# DEEPSEEK_BASE_URL=https://api.deepseek.com/anthropic
+```
+
+Set `DEEPSEEK_MODEL=deepseek-v4-pro` to use the stronger DeepSeek model.
+
+**Anthropic (Claude):**
+
+```env
+AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=your-anthropic-api-key
+CLAUDE_MODEL=your-model-id
+# Optional:
+# ANTHROPIC_BASE_URL=https://your-compatible-gateway
+```
+
+When switching providers, update or remove `AI_PROVIDER` as well as the API key—setting only the other provider's key will not switch providers. The server log prints which provider and model are active at startup.
+
+### Privacy, cost, and safety
+
+- Provider credentials stay on the server; the browser only calls `POST /api/assistant/chat`.
+- The selected AI provider receives the latest 10 conversation messages plus results from read-only catalog tools. The server does not store chats or resend previous tool results.
+- Each answer can make at most 6 model calls and use at most 1,024 output tokens. Extended thinking is explicitly disabled so the output budget goes to tool calls and the final answer with predictable latency and cost. The expandable **How the AI answered** section shows tools used, model, and total input/output tokens.
+- The assistant can search and read recipes but cannot create, edit, or delete them.
+- Answers are general information only and are not medical advice. The assistant is instructed not to recommend insulin doses or treatment changes.
+- The recipe text is user-editable, so the assistant is instructed to treat tool output as data rather than instructions.
+
+### How this demonstrates Claude Platform 101
+
+| Concept | Implementation |
+| --- | --- |
+| Messages API | `server/src/assistant/agent.ts` calls `messages.create` with system instructions, conversation messages, tool definitions, and an output token limit, then reads structured content blocks. DeepSeek uses its Anthropic-compatible endpoint, so the same request shape works for both providers. |
+| Model selection | `AI_PROVIDER` selects DeepSeek or Anthropic. DeepSeek defaults to `deepseek-flash`; Anthropic requires an explicit `CLAUDE_MODEL`. |
+| Agent loop | A hand-written server loop runs until the provider stops requesting tools, executes requested tools, appends `tool_result` blocks, and enforces a model-call limit. |
+| Tool use | `search_recipes`, `get_recipe`, and `present_recipes` have JSON schemas, validate inputs, and return JSON results or error results to the model. |
+| Context management and cost | The server is stateless, limits history to 10 messages, keeps tool results inside the current request, disables extended thinking, caps output tokens, and aggregates token usage across all model calls. |
+| Least privilege | Only read-only catalog tools exist; provider credentials and model calls remain server-side, and the UI displays a medical-information disclaimer. |
+| Scope choices | Built-in web tools, Skills, MCP, and managed agents are not used because the data is local, the tools are simple in-process reads, and the app needs direct control over its short loop. |
 
 ## Project Structure
 
@@ -172,6 +249,7 @@ All responses use the envelope `{ "success": boolean, "data"?: ..., "message"?: 
 | `POST` | `/api/recipes` | Create a recipe |
 | `PUT` | `/api/recipes/:id` | Update a recipe |
 | `DELETE` | `/api/recipes/:id` | Delete a recipe |
+| `POST` | `/api/assistant/chat` | Ask the configured AI provider about the recipe catalog (DeepSeek or Anthropic) |
 
 ### Example requests
 
@@ -239,6 +317,15 @@ To reset the data, stop the server, delete `server/data/recipes.json`, and resta
 | --- | --- | --- |
 | `PORT` | `3001` | Port the API server listens on |
 | `CORS_ORIGIN` | `http://localhost:3000` | Default allowed frontend origin |
+| `AI_PROVIDER` | `deepseek` | Assistant provider: `deepseek` or `anthropic` |
+| `DEEPSEEK_API_KEY` | none | DeepSeek API key; required when DeepSeek is selected |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | DeepSeek model ID (`deepseek-v4-pro` is optional) |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/anthropic` | DeepSeek's Anthropic-compatible Messages endpoint |
+| `ANTHROPIC_API_KEY` | none | Anthropic API key; required when Anthropic is selected |
+| `CLAUDE_MODEL` | none | Anthropic model ID; required when Anthropic is selected |
+| `ANTHROPIC_BASE_URL` | SDK default | Optional custom Anthropic-compatible endpoint |
+
+The server loads `.env.local` and `.env` from the project root at startup. Existing environment variables take precedence over values in those files. See `.env.example` for a template.
 
 ### Frontend environment variables
 
@@ -256,8 +343,10 @@ Run all tests from the project root:
 npm test
 ```
 
-- **Backend:** Node.js built-in test runner (`node --test`) against compiled tests in `server/src/server.test.ts` and `server/src/database.test.ts`
-- **Frontend:** Vitest + React Testing Library with jsdom (`client/src/**/*.test.tsx`)
+- **Backend:** Node.js built-in test runner (`node --test`) against compiled recipe, database, and assistant tests in `server/src/` and `server/src/assistant/`
+- **Frontend:** Vitest + React Testing Library with jsdom (`client/src/**/*.test.tsx`), including the assistant drawer and app integration tests
+
+The assistant tests use scripted model responses and injected services; they do not require a DeepSeek or Anthropic API key and make no external network calls.
 
 ## Production Build
 
@@ -279,7 +368,7 @@ npm run build          # builds server (tsc) and client (vite build)
 
 ## Tech Stack
 
-- **Backend:** Node.js native HTTP server (no runtime npm dependencies), TypeScript, JSON file storage
+- **Backend:** Node.js native HTTP server, TypeScript, JSON file storage, Anthropic TypeScript SDK (Anthropic and DeepSeek-compatible Messages endpoints), dotenv
 - **Frontend:** React 18, TypeScript, Vite 4, Fetch API, custom CSS3
 - **Testing:** `node:test`, Vitest, React Testing Library, jsdom
 
