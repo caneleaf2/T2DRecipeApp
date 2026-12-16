@@ -1,5 +1,8 @@
 import { createApp } from './app.js';
+import { loadEnvironment, resolveAssistantConfig } from './config.js';
 import { db } from './database.js';
+
+loadEnvironment();
 
 const PORT = Number(process.env.PORT) || 3001;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
@@ -14,6 +17,14 @@ async function start(): Promise<void> {
     server.listen(PORT, () => {
       console.log(`✓ Diabetes Recipe Server running on http://localhost:${PORT}`);
       console.log(`✓ CORS enabled for ${CORS_ORIGIN}`);
+      const assistantConfig = resolveAssistantConfig();
+      if (assistantConfig.ok) {
+        console.log(
+          `✓ AI recipe assistant configured (${assistantConfig.config.provider}, model ${assistantConfig.config.model})`
+        );
+      } else {
+        console.log(`! AI recipe assistant disabled: ${assistantConfig.error}`);
+      }
     });
 
     // Graceful shutdown
